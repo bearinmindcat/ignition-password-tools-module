@@ -36,4 +36,12 @@ public interface PasswordRpc {
      * {@link Keys#ACTION_TEMP_PASSWORD}. The result has {@link Keys#OK} and {@link Keys#MESSAGE}.
      */
     Map<String, Object> admin(String adminPassword, String action, String username, String tempPassword);
+
+    /**
+     * Admin only: sets the user source's Password Max Age ({@code maxAge} days, 0 = passwords never expire, at most
+     * {@link Keys#MAX_AGE_LIMIT}) and how many days ahead people are warned ({@code warnDays}, at most
+     * {@link Keys#WARN_DAYS_LIMIT}). The Max Age is Ignition's own Password Policy setting, so Ignition's sign-in
+     * check uses the new value right away. The result has {@link Keys#OK} and {@link Keys#MESSAGE}.
+     */
+    Map<String, Object> saveSettings(String adminPassword, Integer maxAge, Integer warnDays);
 }

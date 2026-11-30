@@ -77,7 +77,7 @@ final class ExpiryCheck {
         int choice = JOptionPane.showOptionDialog(Ui.owner(), text, title, JOptionPane.YES_NO_OPTION,
                 JOptionPane.WARNING_MESSAGE, null, options, options[0]);
         if (choice == 0) {
-            ChangePasswordDialog.open();
+            PasswordToolsWindow.open(PasswordToolsWindow.Tab.MY_PASSWORD);
         }
     }
 }

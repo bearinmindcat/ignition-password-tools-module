@@ -12,13 +12,11 @@ import com.inductiveautomation.ignition.gateway.model.GatewayContext;
 import com.inductiveautomation.ignition.gateway.user.PasswordExpiredException;
 import com.inductiveautomation.ignition.gateway.user.UserSourceProfile;
 import com.inductiveautomation.ignition.gateway.user.UserSourceProfileRecord;
+import io.github.bearinmindcat.passwordtools.common.Expiry;
 import io.github.bearinmindcat.passwordtools.common.Keys;
 import io.github.bearinmindcat.passwordtools.common.PasswordRpc;
 import io.github.bearinmindcat.passwordtools.common.Secret;
-import java.time.Instant;
-import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -170,16 +168,12 @@ public final class PasswordRpcImpl implements PasswordRpc {
 
     /** Ignition's own expiry rule: expired once more than maxAge whole days have passed since the date it was set. */
     private static void putExpiry(Map<String, Object> out, long date, int maxAge) {
-        if (maxAge <= 0 || date <= 0) {
+        Integer daysLeft = Expiry.daysLeft(date, maxAge, ZoneId.systemDefault());
+        if (daysLeft == null) {
             return;
         }
-        ZoneId zone = ZoneId.systemDefault();
-        LocalDate set = Instant.ofEpochMilli(date).atZone(zone).toLocalDate();
-        LocalDate today = LocalDate.now(zone);
-        long passed = ChronoUnit.DAYS.between(set, today);
-        LocalDate firstExpired = set.plusDays(maxAge + 1L);
-        out.put(Keys.DAYS_LEFT, (int) Math.max(Integer.MIN_VALUE, maxAge + 1L - passed));
-        out.put(Keys.EXPIRES_ON, firstExpired.atStartOfDay(zone).toInstant().toEpochMilli());
+        out.put(Keys.DAYS_LEFT, daysLeft);
+        out.put(Keys.EXPIRES_ON, Expiry.expiresOn(date, maxAge, ZoneId.systemDefault()));
     }
 
     private InternalUserRecord record(Policy p, String username) {
@@ -403,6 +397,7 @@ public final class PasswordRpcImpl implements PasswordRpc {
             out.put(Keys.MIN_LENGTH, p.minLength);
             out.put(Keys.COMPLEXITY, p.complexity);
             out.put(Keys.HISTORY, p.history);
+            out.put(Keys.WARN_DAYS, Settings.warnDays(context));
             return out;
         } catch (Failure f) {
             return result(false, f.getMessage());
@@ -420,8 +415,8 @@ public final class PasswordRpcImpl implements PasswordRpc {
             UserSourceProfile profile = profileHolder[0];
             Policy p = internalPolicy(who, profile);
             PersistenceInterface pi = context.getPersistenceInterface();
-            String maxAgeOff = "Password Max Age is off for user source '" + who.source + "', so Ignition never asks for a new"
-                    + " password. Turn it on first: Gateway Config, Security, Users, Roles, edit '" + who.source + "', Password Policy.";
+            String maxAgeOff = "Passwords never expire in user source '" + who.source + "', so Ignition never asks for a new"
+                    + " password. Set an expiry in the Settings tab first.";
 
             if (Keys.ACTION_START_CLOCK_ALL.equals(action)) {
                 long now = System.currentTimeMillis();
@@ -508,6 +503,84 @@ public final class PasswordRpcImpl implements PasswordRpc {
         } catch (Exception e) {
             LOG.warn("Password admin action failed", e);
             return result(false, "The Gateway couldn't do that: " + e.getMessage());
+        }
+    }
+
+    @Override
+    public Map<String, Object> saveSettings(String adminPassword, Integer maxAge, Integer warnDays) {
+        try {
+            UserSourceProfile[] profileHolder = new UserSourceProfile[1];
+            Who who = requireAdmin(profileHolder, adminPassword);
+            Policy p = internalPolicy(who, profileHolder[0]);
+            if (maxAge == null || maxAge < 0 || maxAge > Keys.MAX_AGE_LIMIT) {
+                throw new Failure("Pick an expiry from 0 (never) to " + Keys.MAX_AGE_LIMIT + " days.");
+            }
+            if (warnDays == null || warnDays < 0 || warnDays > Keys.WARN_DAYS_LIMIT) {
+                throw new Failure("Pick a warning from 0 (none) to " + Keys.WARN_DAYS_LIMIT + " days.");
+            }
+            PersistenceInterface pi = context.getPersistenceInterface();
+            List<String> said = new ArrayList<>();
+
+            if (maxAge != p.maxAge) {
+                // The same record Gateway Config, Security, Users, Roles, Password Policy edits.
+                InternalAuthProperties props = pi.find(InternalAuthProperties.META, p.profileId);
+                if (props == null) {
+                    props = pi.createNew(InternalAuthProperties.META);
+                    props.setLong(InternalAuthProperties.ProfileId, p.profileId);
+                    props.setInt(InternalAuthProperties.PwdMinLength, p.minLength);
+                    props.setInt(InternalAuthProperties.PwdComplexity, p.complexity);
+                    props.setInt(InternalAuthProperties.PwdHistory, p.history);
+                }
+                props.setInt(InternalAuthProperties.PwdMaxAge, maxAge);
+                pi.save(props);
+                // The user source copies its policy when it starts. This is the notice the config page's save sends:
+                // Ignition shuts the user source down and builds it again with the new policy at its next use.
+                UserSourceProfileRecord profileRecord = pi.find(UserSourceProfileRecord.META, p.profileId);
+                if (profileRecord != null) {
+                    pi.notifyRecordUpdated(profileRecord);
+                }
+                int older = 0;
+                int noDate = 0;
+                ZoneId zone = ZoneId.systemDefault();
+                for (InternalUserRecord rec : pi.query(new SQuery<>(InternalUserRecord.META).eq(InternalUserRecord.ProfileId, p.profileId))) {
+                    long date = dateOf(rec);
+                    if (date <= 0) {
+                        noDate++;
+                    } else if (Expiry.olderThan(date, maxAge, zone)) {
+                        older++;
+                    }
+                }
+                LOG.infof("Admin '%s' changed Password Max Age of user source '%s' from %d to %d days, from %s.",
+                        who.username, who.source, p.maxAge, maxAge, client());
+                if (maxAge == 0) {
+                    said.add("Passwords in '" + who.source + "' no longer expire.");
+                } else {
+                    said.add("Passwords in '" + who.source + "' now expire after " + maxAge + (maxAge == 1 ? " day." : " days."));
+                    if (older > 0) {
+                        said.add(older + (older == 1 ? " account's password is" : " accounts' passwords are")
+                                + " already older than that, so Ignition asks for a new one at the next sign-in.");
+                    }
+                    if (noDate > 0) {
+                        said.add(noDate + (noDate == 1 ? " account has" : " accounts have")
+                                + " no password date and won't expire until its clock is started (Users tab).");
+                    }
+                }
+            }
+
+            int oldWarn = Settings.warnDays(context);
+            if (warnDays != oldWarn) {
+                Settings.setWarnDays(context, warnDays);
+                LOG.infof("Admin '%s' changed the password expiry warning from %d to %d days, from %s.",
+                        who.username, oldWarn, warnDays, client());
+                said.add(warnDays == 0 ? "Nobody is warned before their password expires."
+                        : "People are warned " + warnDays + (warnDays == 1 ? " day" : " days") + " before it expires.");
+            }
+            return result(true, said.isEmpty() ? "Nothing changed." : String.join(" ", said));
+        } catch (Failure f) {
+            return result(false, f.getMessage());
+        } catch (Exception e) {
+            LOG.warn("Couldn't save the password settings", e);
+            return result(false, "The Gateway couldn't save the settings: " + e.getMessage());
         }
     }
 }

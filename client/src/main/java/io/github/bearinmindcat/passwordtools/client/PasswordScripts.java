@@ -8,7 +8,7 @@ import javax.swing.SwingUtilities;
 
 /**
  * The {@code system.passwordtools} scripting functions, available in Vision clients. A button or a client menu item
- * (Project Properties, Vision, Menu Bar) can call {@code system.passwordtools.openChangeWindow()}.
+ * (Project Properties, Vision, Menu Bar) can call {@code system.passwordtools.openWindow()}.
  */
 public final class PasswordScripts {
 
@@ -24,12 +24,22 @@ public final class PasswordScripts {
     }
 
     @ScriptFunction(docBundlePrefix = BUNDLE)
+    public static void openWindow() {
+        SwingUtilities.invokeLater(() -> PasswordToolsWindow.open(null));
+    }
+
+    @ScriptFunction(docBundlePrefix = BUNDLE)
     public static void openChangeWindow() {
-        SwingUtilities.invokeLater(ChangePasswordDialog::open);
+        SwingUtilities.invokeLater(() -> PasswordToolsWindow.open(PasswordToolsWindow.Tab.MY_PASSWORD));
     }
 
     @ScriptFunction(docBundlePrefix = BUNDLE)
     public static void openAdminWindow() {
-        SwingUtilities.invokeLater(() -> AdminDialog.open(null));
+        SwingUtilities.invokeLater(() -> PasswordToolsWindow.open(PasswordToolsWindow.Tab.USERS));
+    }
+
+    @ScriptFunction(docBundlePrefix = BUNDLE)
+    public static void openSettingsWindow() {
+        SwingUtilities.invokeLater(() -> PasswordToolsWindow.open(PasswordToolsWindow.Tab.SETTINGS));
     }
 }

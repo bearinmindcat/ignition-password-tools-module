@@ -3,7 +3,12 @@ package io.github.bearinmindcat.passwordtools.gateway;
 import com.inductiveautomation.ignition.gateway.model.GatewayContext;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.Locale;
@@ -21,6 +26,9 @@ import java.util.stream.Collectors;
  * # Warn this many days before a password expires.
  * warnDays=14
  * </pre>
+ *
+ * <p>The Settings tab of the Password Tools window writes {@code warnDays} here; {@code adminRoles} is only changed by
+ * editing the file on the Gateway, so nobody can make themselves an admin from a client.
  */
 final class Settings {
     static final String FILE_NAME = "password-tools.properties";
@@ -75,5 +83,48 @@ final class Settings {
         } catch (NumberFormatException e) {
             return DEFAULT_WARN_DAYS;
         }
+    }
+
+    /** Saves {@code warnDays}, keeping the admin roles and anything else in the file. */
+    static synchronized void setWarnDays(GatewayContext context, int days) throws IOException {
+        Properties p = new Properties();
+        p.putAll(props(context));
+        File file = new File(context.getSystemManager().getDataDir(), FILE_NAME);
+        String nl = System.lineSeparator();
+        StringBuilder text = new StringBuilder()
+                .append("# Password Tools settings (read again whenever this file changes, no restart needed).").append(nl)
+                .append("# Roles (in the project's user source) that may open the admin tools. Comma separated.").append(nl)
+                .append("adminRoles=").append(escape(p.getProperty("adminRoles", DEFAULT_ADMIN_ROLES))).append(nl)
+                .append("# Warn this many days before a password expires (also set in the Password Tools window).").append(nl)
+                .append("warnDays=").append(days).append(nl);
+        for (String key : p.stringPropertyNames()) {
+            if (!key.equals("adminRoles") && !key.equals("warnDays")) {
+                text.append(escape(key)).append('=').append(escape(p.getProperty(key))).append(nl);
+            }
+        }
+        Path target = file.toPath();
+        Path temp = target.resolveSibling(FILE_NAME + ".tmp");
+        Files.write(temp, text.toString().getBytes(StandardCharsets.ISO_8859_1));
+        Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+    }
+
+    /** Escapes a key or value the way {@link Properties#load} reads it back (ASCII, with backslash-u for the rest). */
+    private static String escape(String value) {
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < value.length(); i++) {
+            char ch = value.charAt(i);
+            if (ch == '\\' || ch == '=' || ch == ':' || ch == '#' || ch == '!' || (ch == ' ' && i == 0)) {
+                out.append('\\').append(ch);
+            } else if (ch == '\n') {
+                out.append("\\n");
+            } else if (ch == '\r') {
+                out.append("\\r");
+            } else if (ch < 0x20 || ch > 0x7e) {
+                out.append(String.format("\\u%04x", (int) ch));
+            } else {
+                out.append(ch);
+            }
+        }
+        return out.toString();
     }
 }

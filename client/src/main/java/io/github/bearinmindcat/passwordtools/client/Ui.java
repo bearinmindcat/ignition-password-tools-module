@@ -22,6 +22,10 @@ import javax.swing.UIManager;
 final class Ui {
     static final Color ERROR = new Color(176, 0, 32);
     static final Color OK = new Color(0, 110, 50);
+    static final Color MUTED = new Color(95, 102, 115);
+    static final Color AMBER_TEXT = new Color(150, 85, 0);
+    static final Color PANEL = new Color(246, 247, 249);
+    static final Color LINE = new Color(214, 218, 224);
 
     private static final List<JDialog> OPEN = new ArrayList<>();
 
@@ -131,5 +135,43 @@ final class Ui {
 
     static String escape(String text) {
         return text == null ? "" : text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+    }
+
+    /** Fixes a wrapped label's size to {@code lines} lines of {@code width}, text at the top. */
+    static void reserveLines(JLabel label, int lines, int width) {
+        java.awt.FontMetrics fm = label.getFontMetrics(label.getFont());
+        java.awt.Dimension size = new java.awt.Dimension(width + 8, fm.getHeight() * lines + 2);
+        label.setPreferredSize(size);
+        label.setMinimumSize(size);
+        label.setVerticalAlignment(javax.swing.SwingConstants.TOP);
+    }
+
+    static String orBlank(String text) {
+        return text == null ? "" : text;
+    }
+
+    /** "1 day", "90 days". */
+    static String days(int days) {
+        return days == 1 ? "1 day" : days + " days";
+    }
+
+    /** {@link #days} plus a rounder figure: "90 days (about 3 months)", "365 days (1 year)", "14 days (2 weeks)". */
+    static String duration(int days) {
+        String plain = days(days);
+        if (days >= 365 && days % 365 == 0) {
+            int years = days / 365;
+            return plain + (years == 1 ? " (1 year)" : " (" + years + " years)");
+        }
+        if (days >= 548) {
+            return plain + " (about " + (Math.round(days / 365.25 * 10) / 10.0) + " years)";
+        }
+        if (days >= 45) {
+            long months = Math.round(days / 30.44);
+            return plain + (months == 1 ? " (about a month)" : " (about " + months + " months)");
+        }
+        if (days >= 14 && days % 7 == 0) {
+            return plain + " (" + days / 7 + " weeks)";
+        }
+        return plain;
     }
 }

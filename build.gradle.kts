@@ -29,7 +29,7 @@ ignitionModule {
     fileName.set("Password-Tools.modl")
     id.set("io.github.bearinmindcat.passwordtools")
     moduleVersion.set("${project.version}")
-    moduleDescription.set("Change your password inside a Vision client, get a warning before it expires, and let admins force a change.")
+    moduleDescription.set("A Password Tools window in Vision clients (Ctrl+/): see when your password expires and change it; admins set how many days passwords last and manage accounts.")
     requiredIgnitionVersion.set(sdkVersion)
     requiredFrameworkVersion.set("8")
     freeModule.set(true)

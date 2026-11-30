@@ -1,25 +1,44 @@
 # Password Tools for Ignition Vision
 
-A free module for Ignition 8.1 that lets operators change their own password inside a Vision client, warns them before
-it expires, and gives admins a few tools Ignition's Gateway pages don't have.
+A free module for Ignition 8.1 that gives every Vision client a Password Tools window: operators see when their
+password expires and change it without leaving the client, and admins set how long passwords last and manage
+everyone's from the same window.
 
 Ignition can already make passwords expire (see [How Ignition's own expiry works](#how-ignitions-own-expiry-works)),
 but it only notices at the next sign-in after the password has expired, and then sends the operator to a web page in
-their browser. This module fills the gaps:
+their browser. This module fills the gaps.
 
-- **Change Password window**: press **Ctrl+Shift+P** anywhere in a Vision client (or call
-  `system.passwordtools.openChangeWindow()` from a button or menu). Type the current password and the new one twice.
-  The window lists the user source's rules (length, kinds of character, no reuse), and the Gateway checks the current
-  password and the rules before changing it. Changing it restarts the expiry clock.
-- **Warning before it expires**: a few seconds after signing in, if the password expires within 14 days, a message
-  says so ("Your password expires in 5 days (Friday, Dec 5)") with a **Change Now** button. Most people change it
-  in Vision before it ever expires, with no browser involved.
-- **Admin tools** (users with an admin role only; they type their own password first): a list of every account in
-  the user source with the date its password was set and when it expires, plus:
-  - **Force New Password at Next Sign-In**: the next sign-in is treated as expired, so Ignition asks for a new one.
-  - **Set Temporary Password**: for someone who forgot theirs. They sign in with it once, then must pick their own.
-  - **Start Expiry Clock** (one account or all of them): accounts Ignition has no password date for never expire
-    (common for accounts carried over from older versions). This gives them today's date, so the policy applies.
+## The Password Tools window
+
+Press **Ctrl+/** anywhere in a Vision client (the / on the number pad works too), or call
+`system.passwordtools.openWindow()` from a button or menu. Everyone signed in gets:
+
+- **Their password status** at the top, colored green, amber (within the reminder days), red (expired, or an admin
+  asked for a new one) or grey (doesn't expire): "Your password expires in 42 days. Expires Monday, Jan 12."
+- **My Password**: type the current password and the new one twice. The tab lists the user source's rules (length,
+  kinds of character, no reuse), and the Gateway checks the current password and the rules before changing it.
+  Changing it restarts the expiry clock. **Ctrl+Shift+P** opens the window right on this tab.
+
+Users with an admin role also get two more tabs. The first time they open one, they type their own password again.
+
+- **Settings**
+  - **Passwords expire after N days**: anything from 0 (never) to 3650 days (10 years). Type a number or pick
+    Never, 30, 60, 90, 180 days or 1 year.
+  - Before saving, the tab says what the number means ("90 days (about 3 months). A password changed today expires
+    on Monday, Mar 1, 2027.") and which accounts already have a password older than that, so they'd be asked for a
+    new one at their next sign-in.
+  - This is Ignition's own Password Max Age setting, so Ignition's sign-in check uses the new value right away, with
+    no restart.
+  - **Remind people N days before their password expires** (0 to 365; 0 = no reminder).
+- **Users**: every account in the user source with the date its password was set and when it expires, plus:
+  - **Force New Password**: the next sign-in is treated as expired, so Ignition asks for a new one.
+  - **Temporary Password**: for someone who forgot theirs. They sign in with it once, then must pick their own.
+  - **Start Clock** (one account, or all of them): accounts Ignition has no password date for never expire (common
+    for accounts carried over from older versions). This gives them today's date, so the expiry applies.
+
+A few seconds after signing in, if the password expires within the reminder days (14 unless an admin changes it), a
+message says so ("Your password expires in 5 days (Friday, Dec 5)") with a **Change Now** button. Most people change
+it in Vision before it ever expires, with no browser involved.
 
 ## How Ignition's own expiry works
 
@@ -28,7 +47,7 @@ has a **Password Policy**:
 
 | Setting | What it does |
 | --- | --- |
-| Password Max Age | Days a password lasts. 0 (the default) means passwords never expire. |
+| Password Max Age | Days a password lasts. 0 (the default) means passwords never expire. The Settings tab changes this one. |
 | Password Min Length | Shortest allowed password. |
 | Password Complexity | How many kinds of character a password needs (lowercase, uppercase, numbers, symbols). |
 | Password History | How many earlier passwords can't be used again. |
@@ -44,49 +63,56 @@ force a change, but:
 - the browser page may show a certificate warning on Gateways with a self-signed HTTPS certificate.
 
 This module uses the same policy and the same password date, so it works alongside Ignition's own expiry, not instead
-of it. The already-expired case still goes through Ignition's page.
+of it. The already-expired case still goes through Ignition's page: Vision opens it itself, with no way for a module to
+step in.
 
 ## Requirements
 
 - Ignition 8.1.35 or newer (8.1), with the Vision module.
 - The project's user source must be Ignition's **Internal** type. Active Directory and database user sources keep
   their passwords elsewhere; the window then says so and changes nothing.
-- Password Max Age above 0 for the warning and for **Force New Password**.
+- An expiry above 0 days for the reminder and for **Force New Password**.
 
 ## Install
 
 Download `Password-Tools.modl` from the [releases](../../releases) and install it from Gateway **Config, Modules,
 Install or Upgrade a Module**. It's free (no license) and signed. Vision clients pick it up when they restart.
 
-## Settings
+## Settings file
 
-Optional. Create `password-tools.properties` in the Gateway's `data` folder (it's read again whenever it changes, no
-restart needed):
+Optional. `password-tools.properties` in the Gateway's `data` folder (read again whenever it changes, no restart
+needed):
 
 ```properties
-# Roles (in the project's user source) that may open the admin tools. Comma separated.
+# Roles (in the project's user source) that may use the Users and Settings tabs. Comma separated.
 adminRoles=Administrator
-# Warn this many days before a password expires.
+# Remind people this many days before their password expires (also set in the Settings tab).
 warnDays=14
 ```
+
+The Settings tab writes `warnDays` here. `adminRoles` can only be changed in the file on the Gateway, so nobody can
+make themselves an admin from a client.
 
 ## Scripting
 
 | Function | |
 | --- | --- |
-| `system.passwordtools.openChangeWindow()` | Opens the Change Password window (same as Ctrl+Shift+P). |
-| `system.passwordtools.openAdminWindow()` | Opens the admin tools (asks for the admin's password; non-admins are refused by the Gateway). |
+| `system.passwordtools.openWindow()` | Opens the Password Tools window (same as Ctrl+/). |
+| `system.passwordtools.openChangeWindow()` | Opens it on My Password (same as Ctrl+Shift+P). |
+| `system.passwordtools.openAdminWindow()` | Opens it on Users (admins only; the Gateway refuses everyone else). |
+| `system.passwordtools.openSettingsWindow()` | Opens it on Settings (admins only). |
 
 ## Security
 
 - Who is asking always comes from the client's Gateway session (the signed-in user), never from the client.
 - Every password is checked on the Gateway by the user source's own sign-in check, so wrong tries count toward the
-  user source's lockout. On top of that, 5 wrong passwords in 15 minutes in these windows make the user wait.
-- Admin actions check the admin role and the admin's own password again on every request.
+  user source's lockout. On top of that, 5 wrong passwords in 15 minutes in this window make the user wait.
+- Admin requests (the user list, changes to accounts, saving settings) check the admin role and the admin's own
+  password again every time. The Gateway also checks the ranges (0 to 3650 days, 0 to 365 days).
 - Passwords are sent encrypted the same way Vision's login screen sends them. As with Vision's login, use HTTPS for
   the client's Gateway connection to really protect them on the network.
 - Passwords are never logged. The Gateway log (logger `PasswordTools`) records who changed what, and from which
-  computer.
+  computer: password changes, admin actions, and every change to the expiry or the reminder with the old and new value.
 
 ## Building
 

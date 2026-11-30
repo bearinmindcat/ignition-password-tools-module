@@ -6,20 +6,31 @@ import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import javax.swing.SwingUtilities;
 
-/** Ctrl+Shift+P anywhere in the client opens the Change Password window. */
+/**
+ * Ctrl+/ (the / key or the number pad's) anywhere in the client opens the Password Tools window; Ctrl+Shift+P opens
+ * it on My Password.
+ */
 final class Hotkey {
-    static final int KEY = KeyEvent.VK_P;
-    static final int MODIFIERS = InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK;
-    private static final int CHECKED = MODIFIERS | InputEvent.ALT_DOWN_MASK | InputEvent.META_DOWN_MASK | InputEvent.ALT_GRAPH_DOWN_MASK;
+    private static final int CHECKED = InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK | InputEvent.ALT_DOWN_MASK
+            | InputEvent.META_DOWN_MASK | InputEvent.ALT_GRAPH_DOWN_MASK;
+    private static final int CTRL = InputEvent.CTRL_DOWN_MASK;
+    private static final int CTRL_SHIFT = InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK;
 
     private static final KeyEventDispatcher DISPATCHER = e -> {
-        if (e.getKeyCode() == KEY && (e.getModifiersEx() & CHECKED) == MODIFIERS) {
-            if (e.getID() == KeyEvent.KEY_PRESSED) {
-                SwingUtilities.invokeLater(ChangePasswordDialog::open);
-            }
-            return true;
+        int code = e.getKeyCode();
+        int mods = e.getModifiersEx() & CHECKED;
+        PasswordToolsWindow.Tab tab;
+        if ((code == KeyEvent.VK_SLASH || code == KeyEvent.VK_DIVIDE) && mods == CTRL) {
+            tab = null;
+        } else if (code == KeyEvent.VK_P && mods == CTRL_SHIFT) {
+            tab = PasswordToolsWindow.Tab.MY_PASSWORD;
+        } else {
+            return false;
         }
-        return false;
+        if (e.getID() == KeyEvent.KEY_PRESSED) {
+            SwingUtilities.invokeLater(() -> PasswordToolsWindow.open(tab));
+        }
+        return true;
     };
 
     private Hotkey() {

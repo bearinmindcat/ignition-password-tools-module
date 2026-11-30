@@ -44,6 +44,12 @@ public final class Keys {
     public static final String ACTION_START_CLOCK = "startClock";
     public static final String ACTION_START_CLOCK_ALL = "startClockAll";
 
+    // saveSettings()
+    /** The longest Password Max Age the Settings tab offers: 10 years. */
+    public static final int MAX_AGE_LIMIT = 3650;
+    /** The longest warning the Settings tab offers. */
+    public static final int WARN_DAYS_LIMIT = 365;
+
     /** The password date an admin's "force a change" stores: earlier than any real one, but above 0 (0 = no date). */
     public static final long FORCED_DATE = 1L;
 
