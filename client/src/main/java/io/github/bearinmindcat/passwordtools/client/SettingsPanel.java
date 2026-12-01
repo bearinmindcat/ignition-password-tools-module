@@ -2,7 +2,6 @@ package io.github.bearinmindcat.passwordtools.client;
 
 import io.github.bearinmindcat.passwordtools.common.Expiry;
 import io.github.bearinmindcat.passwordtools.common.Keys;
-import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
@@ -66,7 +65,7 @@ final class SettingsPanel extends AdminTabPanel {
         Ui.reserveLines(ageMeaning, 1, TEXT_WIDTH);
         Ui.reserveLines(ageImpact, 2, TEXT_WIDTH);
         Ui.reserveLines(warnMeaning, 2, TEXT_WIDTH);
-        Ui.reserveLines(message, 2, 380);
+        Ui.reserveLines(message, 3, TEXT_WIDTH);
         JLabel range = new JLabel("(0 = never, up to " + Keys.MAX_AGE_LIMIT + ")");
         range.setForeground(Ui.MUTED);
         JPanel panel = new JPanel(new GridBagLayout());
@@ -130,14 +129,14 @@ final class SettingsPanel extends AdminTabPanel {
         buttons.add(undo);
         buttons.add(javax.swing.Box.createHorizontalStrut(6));
         buttons.add(save);
-        JPanel bottom = new JPanel(new BorderLayout(12, 0));
-        bottom.setOpaque(false);
-        bottom.add(message, BorderLayout.CENTER);
-        bottom.add(buttons, BorderLayout.EAST);
+        // The result gets the full width (three lines): saving can report the expiry, accounts and the reminder at once.
         c.gridy++;
         c.weighty = 0;
         c.insets = new Insets(12, 0, 0, 0);
-        panel.add(bottom, c);
+        panel.add(message, c);
+        c.gridy++;
+        c.insets = new Insets(6, 0, 0, 0);
+        panel.add(buttons, c);
 
         age.addChangeListener(e -> update());
         warn.addChangeListener(e -> update());
@@ -342,7 +341,7 @@ final class SettingsPanel extends AdminTabPanel {
                 savedAge = days;
                 savedWarn = remind;
             }
-            say(message, result, 380);
+            say(message, result, TEXT_WIDTH);
             update();
         });
     }
