@@ -1,8 +1,19 @@
-# Password Tools for Ignition Vision
+# Ignition Password Tools
 
-A free module for Ignition 8.1 that gives every Vision client a Password Tools window: operators see when their
-password expires and change it without leaving the client, and admins set how long passwords last and manage
+[![Build](https://github.com/bearinmindcat/ignition-password-tools-module/actions/workflows/build.yml/badge.svg)](https://github.com/bearinmindcat/ignition-password-tools-module/actions/workflows/build.yml)
+[![Ignition](https://img.shields.io/badge/Ignition-8.1.35+-rebeccapurple.svg)](https://inductiveautomation.com/)
+[![Vision](https://img.shields.io/badge/Vision-clients-orange.svg)](#requirements)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+A free module for Ignition 8.1 that gives every Vision client a Password Tools window (**Ctrl+/**): operators see when
+their password expires and change it without leaving the client, and admins set how long passwords last and manage
 everyone's from the same window.
+
+<p align="center">
+  <img src="docs/demo.gif" alt="A Vision client: operator1 signs in and is told the password expires in 11 days; Change Now opens Password Tools, where the current password and a new one are typed and the expiry restarts at 91 days; Ctrl+/ opens the window again. Then supervisor, an admin, presses Ctrl+/, types their password to unlock the Users tab listing six accounts with their password dates, and in the Settings tab picks 60 days, sees that two accounts are already older, and saves" width="100%">
+  <br>
+  <sub>A Vision client on Ignition 8.1.35 with made-up accounts: an operator gets the reminder and changes the password in Vision, then an admin unlocks Users and Settings and shortens the expiry from 90 to 60 days. About 1:00, pauses shortened; the <a href="docs/demo.mp4">full video</a> (MP4, 1:12) is full resolution.</sub>
+</p>
 
 Ignition can already make passwords expire (see [How Ignition's own expiry works](#how-ignitions-own-expiry-works)),
 but it only notices at the next sign-in after the password has expired, and then sends the operator to a web page in
@@ -39,6 +50,17 @@ Users with an admin role also get two more tabs. The first time they open one, t
 A few seconds after signing in, if the password expires within the reminder days (14 unless an admin changes it), a
 message says so ("Your password expires in 5 days (Friday, Dec 5)") with a **Change Now** button. Most people change
 it in Vision before it ever expires, with no browser involved.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/my-password.png" alt="Password Tools for operator1: an amber box says the password expires in 11 days, on Saturday, Dec 12, and that passwords last 90 days; the My Password tab has Current password, New password and Confirm fields beside the rules: at least 8 characters, three kinds of character, not one of the last 3 passwords"><br><sub>Everyone: when the password expires, and My Password with the user source's rules.</sub></td>
+<td width="50%"><img src="docs/reminder.png" alt="A Password Expires Soon message over the dashboard: Your password expires in 11 days (Saturday, Dec 12). After that you'll have to pick a new one before you can sign in. Buttons Change Now and Later"><br><sub>The reminder after signing in. Change Now opens the window on My Password.</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/users.png" alt="The Users tab: 6 accounts in user source demo with the date each password was set and when it expires: controlroom no date, maint expired Nov 25, operator1 in 11 days, operator2 in 58 days, supervisor in 79 days, trainee change required at next sign-in; buttons Force New Password, Temporary Password, Start Clock, Start Clock for All (1), Refresh"><br><sub>Admins, Users: every account, when its password was set and when it expires.</sub></td>
+<td width="50%"><img src="docs/settings.png" alt="The Settings tab with 60 days picked: 60 days (about 2 months), a password changed today expires on Sunday, Jan 31, 2027; in amber, 2 accounts have passwords older than that and 1 account has no password date; the reminder at 14 days; the other password rules; Undo Changes and Save Settings"><br><sub>Admins, Settings: what the new expiry means and whose password is already older, before saving.</sub></td>
+</tr>
+</table>
 
 ## How Ignition's own expiry works
 
@@ -122,6 +144,10 @@ make themselves an admin from a client.
 
 builds `build/Password-Tools.unsigned.modl` (and `build/Password-Tools.modl` when the `ignition.signing.*` properties
 are set). Requires JDK 17.
+
+Releases: pushing a `vX.Y.Z` tag makes the Release workflow build the module, sign it with the repository's signing
+secrets (`SIGNING_KEYSTORE`, `SIGNING_CERT`, `SIGNING_KEYSTORE_PASSWORD`, `SIGNING_CERT_ALIAS`, `SIGNING_CERT_PASSWORD`)
+and attach both the signed and the unsigned module to a draft release.
 
 ## License
 
